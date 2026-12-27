@@ -1,0 +1,7 @@
+<resources>
+    <style name="Theme.Pagewise" parent="Theme.AppCompat.DayNight.NoActionBar" />
+    <style name="Theme.Pagewise.Starting" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">#FBF8F3</item>
+        <item name="postSplashScreenTheme">@style/Theme.Pagewise</item>
+    </style>
+</resources>
