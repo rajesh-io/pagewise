@@ -114,6 +114,8 @@ fun SettingsScreen(
     viewModel: SettingsViewModel,
     onBack: () -> Unit,
     onOpenGallery: (() -> Unit)? = null,
+    onOpenVocabulary: (() -> Unit)? = null,
+    onOpenDiagnostics: (() -> Unit)? = null,
     onExportBackup: (() -> Unit)? = null,
     onRestoreBackup: (() -> Unit)? = null,
 ) {
@@ -241,6 +243,20 @@ fun SettingsScreen(
             Icons.Outlined.Lock,
             checked = !s.allowRemoteResources,
             onToggle = { block -> viewModel.update { it.copy(allowRemoteResources = !block) } },
+        ),
+        SettingRowItem(
+            "Dictionary & translation",
+            "Saved vocabulary",
+            "Review and export words looked up while reading.",
+            Icons.Outlined.Translate,
+            onClick = onOpenVocabulary,
+        ),
+        SettingRowItem(
+            "Advanced",
+            "Local diagnostics",
+            "View database counts and share a local-only report.",
+            Icons.Outlined.BugReport,
+            onClick = onOpenDiagnostics,
         ),
         SettingRowItem(
             "Advanced",

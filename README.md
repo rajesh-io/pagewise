@@ -4,11 +4,11 @@ An offline-first, private, paperback-inspired EPUB reader for Android built with
 
 ## Highlights
 
-- **Reading comes first**: Edge-to-edge `EpubNavigatorFragment`, warm paper themes (Paper, Sepia, Gray, Night, Black, High Contrast), live `Aa` typography sheet (font size, family, line height, margins, publisher styles toggle, justification, warm filter), configurable tap zones, keyboard/volume navigation, and Reading Locators that survive layout changes.
-- **Private & offline-first**: No account, no ads, no analytics SDKs. `INTERNET` is used strictly for user-initiated OPDS browsing, opt-in sync, and web dictionary fallback.
+- **Reading comes first**: Edge-to-edge `EpubNavigatorFragment`, bundled open-licensed reading fonts (Literata, Source Serif 4, EB Garamond, Atkinson Hyperlegible, Lexend + Readium's OpenDyslexic), warm paper themes (Paper, Sepia, Gray, Night, Black, High Contrast), full `Aa` typography sheet, chapter-tick scrubber with back-to-previous-position chip, footnote inline popup, selection ActionMode toolbar (highlight, underline, note, save word, copy), tablet side panel, brightness swipe, orientation lock, and Reading Locators that survive layout changes.
+- **Private & offline-first**: No account, no ads, no analytics SDKs. `INTERNET` is used strictly for user-initiated OPDS browsing/downloads, opt-in sync, and web dictionary fallback. Sync credentials are encrypted via Android Keystore (AES-256-GCM).
 - **Hardened EPUB handling**: Archive validation blocks zip-slip / path traversal, enforces entry count / uncompressed size / compression ratio caps, disables JavaScript by default, and maps malformed/DRM files to calm error messages.
-- **Study tools**: Readium Decoration highlights (color-blind-safe palette with non-color cues), bookmarks, chapter-grouped incremental in-book search, and export to Markdown (Obsidian/Notion-friendly), HTML, JSON, and plain text.
-- **Power features**: Read aloud (TTS + Media3 module), OPDS 1.x/2.0 catalog browser, calm local reading stats & yearly recap, single-file JSON backup/restore with tombstone-safe merges, optional WebDAV & KOSync helpers, and searchable Settings.
+- **Study tools**: Readium Decoration highlights/underlines (color-blind-safe palette with non-color cues), bookmarks, saved vocabulary list with sentence context, chapter-grouped incremental in-book search with instant jump-to, and export to Markdown (Obsidian/Notion-friendly), HTML, JSON, and plain text.
+- **Power features & platform polish**: Live Android `TextToSpeech` read aloud with voice picker, sleep timer countdown, and pronunciation rules; OPDS 1.x/2.0 browser with sub-feeds, pagination, optional basic auth, and direct download-to-library; calm local reading stats & yearly recap; JSON backup/restore + scheduled WorkManager backups + WebDAV/KOSync helpers; local diagnostics screen; adaptive monochrome launcher icon, app shortcuts, and Glance home-screen widget.
 
 ## Module Structure
 

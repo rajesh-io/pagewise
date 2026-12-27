@@ -1,3 +1,10 @@
 <resources>
     <string name="app_name">Pagewise</string>
+    <string name="shortcut_continue_short">Continue</string>
+    <string name="shortcut_continue_long">Continue reading</string>
+    <string name="shortcut_notes_short">Notes</string>
+    <string name="shortcut_notes_long">View annotations</string>
+    <string name="shortcut_stats_short">Stats</string>
+    <string name="shortcut_stats_long">Reading stats</string>
+    <string name="widget_description">Shows your most recent book and reading progress.</string>
 </resources>

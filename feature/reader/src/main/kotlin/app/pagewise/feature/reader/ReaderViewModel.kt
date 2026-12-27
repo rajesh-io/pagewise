@@ -19,22 +19,40 @@ import app.pagewise.core.model.ReadingProgressMath
 import app.pagewise.core.model.ReadingSession
 import app.pagewise.core.model.ReadingTheme
 import app.pagewise.core.model.TimeLeftEstimate
+import app.pagewise.core.model.VocabularyEntry
 import app.pagewise.core.model.applyOverride
 import app.pagewise.core.readium.PublicationEngine
 import app.pagewise.core.readium.PublicationException
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import org.readium.r2.shared.publication.Link
 import org.readium.r2.shared.publication.Locator
 import org.readium.r2.shared.publication.Publication
+import org.readium.r2.shared.publication.epub.landmarks
+import org.readium.r2.shared.publication.epub.pageList
+import org.readium.r2.shared.publication.services.positions
 import java.time.LocalDate
 import javax.inject.Inject
+
+data class PendingNoteHighlight(
+    val locator: Locator,
+    val selectedText: String,
+    val style: HighlightStyle = HighlightStyle.HIGHLIGHT,
+)
+
+data class FootnotePopup(
+    val title: String,
+    val noteContent: String,
+    val targetLink: Link,
+)
 
 data class ReaderUiState(
     val book: Book? = null,
@@ -51,11 +69,15 @@ data class ReaderUiState(
     val toc: List<Link> = emptyList(),
     val landmarks: List<Link> = emptyList(),
     val pageList: List<Link> = emptyList(),
+    val positions: List<Locator> = emptyList(),
+    val chapterTickFractions: List<Float> = emptyList(),
     val previousJumpLocator: Locator? = null,
     val chromeVisible: Boolean = false,
     val isLoading: Boolean = true,
     val error: PublicationError? = null,
     val pendingExternalUrl: String? = null,
+    val pendingNoteHighlight: PendingNoteHighlight? = null,
+    val footnotePopup: FootnotePopup? = null,
     val brightnessOverride: Float? = null,
 )
 
@@ -109,9 +131,26 @@ class ReaderViewModel @Inject constructor(
                     initialLocator = savedLocator,
                     currentLocator = savedLocator,
                     toc = publication.tableOfContents,
+                    landmarks = publication.landmarks,
+                    pageList = publication.pageList,
                     progressPercent = ((savedLocator?.locations?.totalProgression ?: book.totalProgression) * 100).toInt(),
                     isLoading = false,
                 )
+            }
+
+            // Compute positions & chapter tick fractions off the main thread for fast open.
+            launch {
+                val positions = withContext(Dispatchers.IO) {
+                    runCatching { publication.positions() }.getOrDefault(emptyList())
+                }
+                val tocHrefs = publication.tableOfContents.map { it.href.toString().substringBefore('#') }.toSet()
+                val ticks = positions
+                    .filter { it.href.toString().substringBefore('#') in tocHrefs }
+                    .distinctBy { it.href.toString().substringBefore('#') }
+                    .mapNotNull { it.locations.totalProgression?.toFloat() }
+                    .filter { it in 0.01f..0.99f }
+                    .sorted()
+                _uiState.update { it.copy(positions = positions, chapterTickFractions = ticks) }
             }
 
             launch {
@@ -134,6 +173,13 @@ class ReaderViewModel @Inject constructor(
                 }
             }
         }
+    }
+
+    fun locatorForFraction(fraction: Float): Locator? {
+        val positions = _uiState.value.positions
+        if (positions.isEmpty()) return null
+        val index = (fraction.coerceIn(0f, 1f) * (positions.size - 1)).toInt()
+        return positions.getOrNull(index)
     }
 
     fun onLocatorChanged(locator: Locator) {
@@ -188,10 +234,6 @@ class ReaderViewModel @Inject constructor(
         _uiState.update { it.copy(chromeVisible = !it.chromeVisible) }
     }
 
-    fun hideChrome() {
-        _uiState.update { it.copy(chromeVisible = false) }
-    }
-
     fun setBrightnessOverride(value: Float?) {
         _uiState.update { it.copy(brightnessOverride = value?.coerceIn(0.05f, 1f)) }
     }
@@ -202,6 +244,23 @@ class ReaderViewModel @Inject constructor(
 
     fun dismissExternalLink() {
         _uiState.update { it.copy(pendingExternalUrl = null) }
+    }
+
+    fun showFootnote(title: String, noteContent: String, targetLink: Link) {
+        _uiState.update { it.copy(footnotePopup = FootnotePopup(title, noteContent, targetLink)) }
+    }
+
+    fun dismissFootnote() {
+        _uiState.update { it.copy(footnotePopup = null) }
+    }
+
+    fun startHighlightEditor(locator: Locator, style: HighlightStyle = HighlightStyle.HIGHLIGHT) {
+        val text = locator.text.highlight?.takeIf { it.isNotBlank() } ?: return
+        _uiState.update { it.copy(pendingNoteHighlight = PendingNoteHighlight(locator, text, style)) }
+    }
+
+    fun dismissHighlightEditor() {
+        _uiState.update { it.copy(pendingNoteHighlight = null) }
     }
 
     fun addBookmark(label: String? = null) {
@@ -238,9 +297,26 @@ class ReaderViewModel @Inject constructor(
                     totalProgression = locator.locations.totalProgression ?: 0.0,
                     chapterTitle = _uiState.value.currentChapterTitle,
                     selectedText = text,
-                    note = note,
+                    note = note?.takeIf { it.isNotBlank() },
                     color = color,
                     style = style,
+                ),
+            )
+        }
+    }
+
+    fun saveVocabularyWord(word: String, contextSentence: String) {
+        val cleaned = word.trim()
+        if (cleaned.isEmpty()) return
+        val book = _uiState.value.book
+        viewModelScope.launch {
+            repository.saveVocabulary(
+                VocabularyEntry(
+                    bookId = book?.id,
+                    bookTitle = book?.title,
+                    word = cleaned,
+                    contextSentence = contextSentence.trim(),
+                    language = book?.language,
                 ),
             )
         }

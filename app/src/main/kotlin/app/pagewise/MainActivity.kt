@@ -38,14 +38,19 @@ import app.pagewise.feature.reader.ReaderScreen
 import app.pagewise.feature.reader.ReaderViewModel
 import app.pagewise.feature.search.InBookSearchScreen
 import app.pagewise.feature.search.InBookSearchViewModel
+import app.pagewise.feature.settings.DiagnosticsScreen
+import app.pagewise.feature.settings.DiagnosticsViewModel
 import app.pagewise.feature.settings.SettingsScreen
 import app.pagewise.feature.settings.SettingsViewModel
+import app.pagewise.feature.settings.VocabularyScreen
+import app.pagewise.feature.settings.VocabularyViewModel
 import app.pagewise.feature.stats.StatsScreen
 import app.pagewise.feature.stats.StatsViewModel
 import app.pagewise.feature.sync.BackupManager
 import app.pagewise.feature.tts.ReadAloudScreen
 import app.pagewise.feature.tts.ReadAloudViewModel
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -60,8 +65,12 @@ private object Routes {
     const val STATS = "stats"
     const val OPDS = "opds"
     const val SETTINGS = "settings"
+    const val VOCABULARY = "vocabulary"
+    const val DIAGNOSTICS = "diagnostics"
     const val GALLERY = "gallery"
 }
+
+private const val KEY_SEARCH_LOCATOR = "selected_search_locator_json"
 
 @AndroidEntryPoint
 class MainActivity : FragmentActivity() {
@@ -75,6 +84,7 @@ class MainActivity : FragmentActivity() {
         enableEdgeToEdge()
 
         val incomingUri = extractEpubUri(intent)
+        val shortcutAction = intent?.action
 
         setContent {
             val settings by settingsRepository.settingsFlow.collectAsStateWithLifecycle(initialValue = ReaderSettings())
@@ -82,7 +92,7 @@ class MainActivity : FragmentActivity() {
             val scope = rememberCoroutineScope()
 
             PagewiseTheme(
-                darkTheme = systemDark && settings.followSystemDarkMode || settings.theme.isDark,
+                darkTheme = (systemDark && settings.followSystemDarkMode) || settings.theme.isDark,
                 readingTheme = settings.effectiveTheme(systemDark),
                 dynamicColor = settings.useDynamicColorForChrome,
                 einkMode = settings.einkMode,
@@ -94,16 +104,12 @@ class MainActivity : FragmentActivity() {
                 val backupExportLauncher = rememberLauncherForActivityResult(
                     ActivityResultContracts.CreateDocument("application/json"),
                 ) { uri ->
-                    if (uri != null) {
-                        scope.launch { backupManager.exportToUri(uri) }
-                    }
+                    if (uri != null) scope.launch { backupManager.exportToUri(uri) }
                 }
                 val backupRestoreLauncher = rememberLauncherForActivityResult(
                     ActivityResultContracts.OpenDocument(),
                 ) { uri ->
-                    if (uri != null) {
-                        scope.launch { backupManager.restoreFromUri(uri) }
-                    }
+                    if (uri != null) scope.launch { backupManager.restoreFromUri(uri) }
                 }
                 val onboardingPicker = rememberLauncherForActivityResult(
                     ActivityResultContracts.OpenMultipleDocuments(),
@@ -127,6 +133,18 @@ class MainActivity : FragmentActivity() {
                 LaunchedEffect(incomingUri) {
                     if (incomingUri != null) {
                         libraryViewModel.importBooks(listOf(incomingUri))
+                    }
+                }
+
+                LaunchedEffect(shortcutAction) {
+                    when (shortcutAction) {
+                        "app.pagewise.ACTION_OPEN_ANNOTATIONS" -> navController.navigate("annotations")
+                        "app.pagewise.ACTION_OPEN_STATS" -> navController.navigate(Routes.STATS)
+                        "app.pagewise.ACTION_CONTINUE_READING" -> {
+                            dataRepository.observeLastReadBook().firstOrNull()?.let { book ->
+                                navController.navigate("reader/${book.id}")
+                            }
+                        }
                     }
                 }
 
@@ -198,12 +216,21 @@ class MainActivity : FragmentActivity() {
                         ),
                     ) { backStack ->
                         val bookId = backStack.arguments?.getString("bookId").orEmpty()
-                        val locator = backStack.arguments?.getString("locator")?.let(Uri::decode)
+                        val routeLocator = backStack.arguments?.getString("locator")?.let(Uri::decode)
+                        val searchLocator by backStack.savedStateHandle
+                            .getStateFlow<String?>(KEY_SEARCH_LOCATOR, null)
+                            .collectAsStateWithLifecycle()
                         val vm: ReaderViewModel = hiltViewModel()
+                        LaunchedEffect(searchLocator) {
+                            if (searchLocator != null) {
+                                vm.recordJumpOrigin()
+                                backStack.savedStateHandle.remove<String>(KEY_SEARCH_LOCATOR)
+                            }
+                        }
                         ReaderScreen(
                             viewModel = vm,
                             bookId = bookId,
-                            overrideLocatorJson = locator,
+                            overrideLocatorJson = searchLocator ?: routeLocator,
                             onBack = { navController.popBackStack() },
                             onOpenSearch = { path -> navController.navigate("search?path=${Uri.encode(path)}") },
                             onOpenReadAloud = { id -> navController.navigate("tts/$id") },
@@ -220,7 +247,10 @@ class MainActivity : FragmentActivity() {
                         InBookSearchScreen(
                             viewModel = vm,
                             onBack = { navController.popBackStack() },
-                            onSelectHit = { navController.popBackStack() },
+                            onSelectHit = { locatorJson ->
+                                navController.previousBackStackEntry?.savedStateHandle?.set(KEY_SEARCH_LOCATOR, locatorJson)
+                                navController.popBackStack()
+                            },
                         )
                     }
 
@@ -266,9 +296,21 @@ class MainActivity : FragmentActivity() {
                             onOpenGallery = if (BuildConfig.DEBUG) {
                                 { navController.navigate(Routes.GALLERY) }
                             } else null,
+                            onOpenVocabulary = { navController.navigate(Routes.VOCABULARY) },
+                            onOpenDiagnostics = { navController.navigate(Routes.DIAGNOSTICS) },
                             onExportBackup = { backupExportLauncher.launch("pagewise-backup.json") },
                             onRestoreBackup = { backupRestoreLauncher.launch(arrayOf("application/json", "*/*")) },
                         )
+                    }
+
+                    composable(Routes.VOCABULARY) {
+                        val vm: VocabularyViewModel = hiltViewModel()
+                        VocabularyScreen(viewModel = vm, onBack = { navController.popBackStack() })
+                    }
+
+                    composable(Routes.DIAGNOSTICS) {
+                        val vm: DiagnosticsViewModel = hiltViewModel()
+                        DiagnosticsScreen(viewModel = vm, onBack = { navController.popBackStack() })
                     }
 
                     composable(Routes.GALLERY) {

@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="continue_reading"
+        android:enabled="true"
+        android:icon="@android:drawable/ic_menu_agenda"
+        android:shortcutShortLabel="@string/shortcut_continue_short"
+        android:shortcutLongLabel="@string/shortcut_continue_long">
+        <intent
+            android:action="app.pagewise.ACTION_CONTINUE_READING"
+            android:targetPackage="app.pagewise"
+            android:targetClass="app.pagewise.MainActivity" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="annotations"
+        android:enabled="true"
+        android:icon="@android:drawable/ic_menu_edit"
+        android:shortcutShortLabel="@string/shortcut_notes_short"
+        android:shortcutLongLabel="@string/shortcut_notes_long">
+        <intent
+            android:action="app.pagewise.ACTION_OPEN_ANNOTATIONS"
+            android:targetPackage="app.pagewise"
+            android:targetClass="app.pagewise.MainActivity" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="stats"
+        android:enabled="true"
+        android:icon="@android:drawable/ic_menu_recent_history"
+        android:shortcutShortLabel="@string/shortcut_stats_short"
+        android:shortcutLongLabel="@string/shortcut_stats_long">
+        <intent
+            android:action="app.pagewise.ACTION_OPEN_STATS"
+            android:targetPackage="app.pagewise"
+            android:targetClass="app.pagewise.MainActivity" />
+    </shortcut>
+</shortcuts>
